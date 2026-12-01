@@ -2,11 +2,12 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, si
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormArray, FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { finalize, forkJoin } from 'rxjs';
 import { apiErrorMessage, apiFieldErrors } from '../../core/interceptors/http.interceptors';
 import { PropertyPayload, PropertyType } from '../../core/models';
 import { PropertyService } from '../../core/services/property.service';
 import { ToastService } from '../../core/services/toast.service';
-import { AMENITIES } from '../../core/utils/labels';
+import { AMENITIES, STATUS } from '../../core/utils/labels';
 import { IconComponent } from '../../shared/components/icon.component';
 import { PropertyMapComponent } from '../../shared/components/property-map.component';
 import { ImgFallbackDirective } from '../../shared/directives/img-fallback.directive';
@@ -36,6 +37,8 @@ export class PropertyFormComponent {
   protected readonly saving = signal(false);
   protected readonly loaded = signal(false);
   protected readonly status = signal<string | null>(null);
+  protected readonly statusLabel = computed(() => { const s = this.status(); return s ? (STATUS as Record<string, { label: string }>)[s]?.label ?? s : ''; });
+  protected readonly uploading = signal(false);
   protected readonly serverErrors = signal<Record<string, string>>({});
   protected readonly coords = signal<[number, number] | null>(null);
   protected newImage = '';
@@ -155,9 +158,23 @@ export class PropertyFormComponent {
       this.toast.error('Укажите корректный URL изображения (https://…)');
       return;
     }
-    // In production photos are uploaded to S3-compatible storage; here we accept URLs.
     this.form.controls.images.setValue([...this.form.controls.images.value, url]);
     this.newImage = '';
+  }
+
+  uploadFiles(input: HTMLInputElement): void {
+    const files = Array.from(input.files ?? []);
+    input.value = '';
+    if (!files.length) return;
+    this.uploading.set(true);
+    forkJoin(files.map(f => this.properties.uploadImage(f))).pipe(finalize(() => this.uploading.set(false))).subscribe({
+      next: res => {
+        this.form.controls.images.setValue([...this.form.controls.images.value, ...res.map(r => r.url)]);
+        this.form.controls.images.markAsDirty();
+        this.toast.success(files.length > 1 ? `Загружено фото: ${files.length}` : 'Фото загружено');
+      },
+      error: e => this.toast.error(apiErrorMessage(e, 'Не удалось загрузить фото')),
+    });
   }
 
   removeImage(i: number): void {

@@ -68,6 +68,13 @@ export class PropertyService {
     return this.http.patch<Property>(`${this.url}/${propertyId}/beds/${bedId}/`, { isOccupied });
   }
 
+  /** Загрузка фото объекта → URL (/media/...), который кладётся в images[]. */
+  uploadImage(file: File): Observable<{ url: string }> {
+    const body = new FormData();
+    body.append('file', file);
+    return this.http.post<{ url: string }>(`${environment.apiUrl}/uploads/images/`, body);
+  }
+
   moderate(id: string, decision: 'approve' | 'reject', reason?: string): Observable<Property> {
     return this.http.post<Property>(`${this.url}/${id}/moderate/`, { decision, reason });
   }

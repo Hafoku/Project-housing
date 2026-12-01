@@ -41,7 +41,8 @@ type Tab = 'rentals' | 'viewings' | 'reservations' | 'occupancies' | 'slots';
     .slot-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; }
     .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .field > span:first-child { font-size: 13px; font-weight: 600; color: var(--text-2); }
-    .msg { max-width: 260px; font-size: 13px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .table .actions { flex-wrap: wrap; min-width: 190px; }
+    .msg { max-width: 180px; font-size: 13px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     @media (max-width: 900px) { .slots-layout { grid-template-columns: 1fr; } }
   `],
 })

@@ -121,8 +121,14 @@
             }
           </div>
           <div class="row" style="margin-top: 12px">
+            <label class="btn btn-soft" [class.disabled]="uploading()">
+              <app-icon name="upload" [size]="16" /> {{ uploading() ? 'Загрузка…' : 'Загрузить фото' }}
+              <input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden (change)="uploadFiles($any($event.target))" [disabled]="uploading()" />
+            </label>
+          </div>
+          <div class="row" style="margin-top: 8px">
             <input class="input" [value]="newImage" (input)="newImage = $any($event.target).value" (keydown.enter)="$event.preventDefault(); addImage()" placeholder="https://… URL фотографии" />
-            <button type="button" class="btn btn-outline" (click)="addImage()"><app-icon name="upload" [size]="16" /> Добавить</button>
+            <button type="button" class="btn btn-outline" (click)="addImage()"><app-icon name="plus" [size]="16" /> По ссылке</button>
           </div>
         </section>
       </div>
@@ -157,7 +163,7 @@
           </div>
         </section>
         <div class="card card-pad stack" style="gap: 10px">
-          @if (status()) { <span class="small muted">Текущий статус: <b>{{ status() }}</b></span> }
+          @if (status()) { <span class="small muted">Текущий статус: <b>{{ statusLabel() }}</b></span> }
           <button class="btn btn-primary btn-lg btn-block" type="submit" [disabled]="saving()">
             {{ saving() ? 'Сохраняем…' : isEdit() ? 'Сохранить изменения' : 'Отправить на модерацию' }}
           </button>

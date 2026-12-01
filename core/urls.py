@@ -1,3 +1,5 @@
+from django.conf import settings
+from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
@@ -12,6 +14,7 @@ from apps.bookings.views import (
     ViewingViewSet,
 )
 from apps.chat.views import ChatViewSet
+from apps.common.uploads import ImageUploadView
 from apps.common.views import AdminStatsView, AuditLogListView, ContactView, ResetDemoView
 from apps.notifications.views import NotificationViewSet
 from apps.properties.views import NeighborhoodListView, PropertyViewSet
@@ -48,6 +51,7 @@ api_v1 = [
     path("admin/reset-demo/", ResetDemoView.as_view(), name="admin-reset-demo"),
     path("audit-logs/", AuditLogListView.as_view(), name="audit-logs"),
     path("contact/", ContactView.as_view(), name="contact"),
+    path("uploads/images/", ImageUploadView.as_view(), name="upload-image"),
     path("", include(router.urls)),
     path("schema/", SpectacularAPIView.as_view(), name="schema"),
     path("docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger"),
@@ -57,3 +61,6 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/v1/", include(api_v1)),
 ]
+
+if settings.DEBUG:
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

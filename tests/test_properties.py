@@ -248,3 +248,27 @@ def test_neighborhoods_seeded():
 
 def test_property_model_resource_type():
     assert Property(property_type="shared_room").resource_type == "bed"
+
+
+def test_image_upload(agency_user, student, settings, tmp_path):
+    import io
+
+    from PIL import Image
+
+    settings.MEDIA_ROOT = tmp_path
+    buf = io.BytesIO()
+    Image.new("RGB", (20, 20), "red").save(buf, "PNG")
+    buf.name = "room.png"
+    buf.seek(0)
+    url = "/api/v1/uploads/images/"
+    assert Client(student).post(url).status_code == 403
+    c = Client(agency_user)
+    r = c.post(url, {"file": buf}, format="multipart")
+    assert r.status_code == 201, r.content
+    assert r.json()["url"].startswith("/media/properties/") and r.json()["url"].endswith(".png")
+    fake = io.BytesIO(b"not an image")
+    fake.name = "x.jpg"
+    assert c.post(url, {"file": fake}, format="multipart").json() == {"file": ["Это не изображение."]}
+    # загруженный URL принимается в объявлении
+    p = c.post(URL, {**PAYLOAD, "images": [r.json()["url"]]}).json()
+    assert p["images"] == [r.json()["url"]]

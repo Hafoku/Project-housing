@@ -28,8 +28,8 @@ class Client(APIClient):
     def _json(self, method, url, data=None):
         return getattr(super(), method)(url, data, format="json")
 
-    def post(self, url, data=None, **kw):
-        return self._json("post", url, data)
+    def post(self, url, data=None, format="json", **kw):
+        return super().post(url, data, format=format)
 
     def patch(self, url, data=None, **kw):
         return self._json("patch", url, data)
