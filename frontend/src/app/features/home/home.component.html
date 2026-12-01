@@ -1,0 +1,155 @@
+<!-- HERO -->
+<section class="hero">
+  <div class="container">
+    <div class="hero-card">
+      <app-coast-art />
+      <div class="hero-content">
+        <span class="kicker"><app-icon name="map-pin" [size]="16" /> Messina, Sicilia</span>
+        <h1>Жильё в Италии<br />с полной поддержкой</h1>
+        <p class="lead">Аренда, переезд и оформление документов — в одном сервисе</p>
+
+        <form class="search" (ngSubmit)="submit()" role="search">
+          <label class="s-field grow">
+            <app-icon name="search" />
+            <input name="search" [(ngModel)]="search" placeholder="Город, район или объект" aria-label="Поиск" />
+          </label>
+          <label class="s-field">
+            <app-icon name="map-pin" />
+            <select name="city" aria-label="Город" disabled>
+              <option>Messina</option>
+            </select>
+          </label>
+          <label class="s-field">
+            <app-icon name="layers" />
+            <select name="neighborhood" [(ngModel)]="neighborhood" aria-label="Район">
+              <option value="">Все районы</option>
+              @for (n of neighborhoods(); track n.id) { <option [value]="n.name">{{ n.name }}</option> }
+            </select>
+          </label>
+          <label class="s-field">
+            <span class="eur">€</span>
+            <select name="price" [(ngModel)]="maxPrice" aria-label="Цена до">
+              <option [ngValue]="null">Любая цена</option>
+              <option [ngValue]="300">До 300 €</option>
+              <option [ngValue]="500">До 500 €</option>
+              <option [ngValue]="700">До 700 €</option>
+              <option [ngValue]="1000">До 1000 €</option>
+            </select>
+          </label>
+          <button class="btn btn-primary btn-lg" type="submit">Найти</button>
+        </form>
+
+        <div class="hero-stats">
+          <div><strong>{{ total() }}</strong><span>объектов в Мессине</span></div>
+          <div><strong>8</strong><span>районов города</span></div>
+          <div><strong>24/7</strong><span>чат с оператором</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SERVICES -->
+<section class="container services">
+  @for (s of services; track s.title) {
+    <a class="card svc" [routerLink]="s.link">
+      <span class="svc-ic"><app-icon [name]="s.icon" [size]="26" /></span>
+      <span class="svc-body">
+        <span class="svc-title">{{ s.title }} @if (s.badge) { <span class="badge badge-new plain">{{ s.badge }}</span> }</span>
+        <span class="svc-text">{{ s.text }}</span>
+      </span>
+      <app-icon name="chevron-right" class="chev" />
+    </a>
+  }
+</section>
+
+<!-- FEATURED -->
+<section class="container block">
+  <div class="section-title">
+    <div>
+      <h2>Свободное жильё сейчас</h2>
+      <p class="muted">Доступность рассчитывается по фактическим заселениям и подтверждённым бронированиям</p>
+    </div>
+    <a class="btn btn-outline" routerLink="/properties">Весь каталог <app-icon name="arrow-right" [size]="18" /></a>
+  </div>
+
+  <div class="grid-3">
+    @if (featured(); as list) {
+      @for (p of list; track p.id) {
+        <app-property-card [property]="p" />
+      }
+    } @else {
+      @for (i of [1, 2, 3]; track i) { <div class="skeleton" style="height: 440px"></div> }
+    }
+  </div>
+</section>
+
+<!-- MAP -->
+<section class="container block">
+  <div class="map-wrap card">
+    <div class="map-side">
+      <h2>Жильё на карте Мессины</h2>
+      <p class="muted">Каждый маркер — объект с ценой. Цвет показывает фактическую доступность.</p>
+      <ul class="legend-list">
+        <li><i style="background: var(--green)"></i> Есть свободные комнаты</li>
+        <li><i style="background: var(--orange)"></i> Ограниченная доступность</li>
+        <li><i style="background: var(--red)"></i> Полностью занято</li>
+        <li><i style="background: var(--grey)"></i> Архив или временно недоступно</li>
+      </ul>
+      <a class="btn btn-primary" routerLink="/map"><app-icon name="map" [size]="18" /> Открыть карту</a>
+    </div>
+    <app-property-map class="map" [items]="mapItems()" height="440px" [showLegend]="false" />
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section class="container block">
+  <h2 class="center">Как это работает</h2>
+  <div class="grid-4 steps">
+    @for (s of steps; track s.title; let i = $index) {
+      <div class="card card-pad step">
+        <span class="num">{{ i + 1 }}</span>
+        <span class="step-ic"><app-icon [name]="s.icon" [size]="24" /></span>
+        <h3>{{ s.title }}</h3>
+        <p class="muted small">{{ s.text }}</p>
+      </div>
+    }
+  </div>
+</section>
+
+<!-- FAQ + CONTACT -->
+<section class="container block faq-contact">
+  <div>
+    <div class="section-title">
+      <h2>Частые вопросы</h2>
+      <a routerLink="/faq">Все вопросы</a>
+    </div>
+    <div class="faq">
+      @for (f of faq; track f.q; let i = $index) {
+        <div class="card faq-item" [class.open]="openFaq() === i">
+          <button (click)="openFaq.set(openFaq() === i ? null : i)" [attr.aria-expanded]="openFaq() === i">
+            {{ f.q }} <app-icon name="chevron-down" />
+          </button>
+          @if (openFaq() === i) { <p>{{ f.a }}</p> }
+        </div>
+      }
+    </div>
+  </div>
+
+  <aside class="contact-card">
+    <app-coast-art />
+    <div class="cc-body">
+      <h3>Переезд в Италию без стресса</h3>
+      <p>Операторы отвечают на русском, английском и итальянском.</p>
+      <div class="cc-lines">
+        <span><app-icon name="mail" [size]="18" /> support&#64;domik.it</span>
+        <span><app-icon name="phone" [size]="18" /> +39 090 123 4567</span>
+        <span><app-icon name="clock" [size]="18" /> Пн–Пт 9:00–19:00</span>
+      </div>
+      <div class="row">
+        <a class="btn btn-primary" routerLink="/contact">Написать нам</a>
+        <a class="btn btn-ghost light" routerLink="/about">О платформе</a>
+      </div>
+    </div>
+  </aside>
+</section>
