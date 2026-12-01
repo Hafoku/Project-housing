@@ -5,16 +5,15 @@
 ## Быстрый старт
 
 ```bash
-make install   # uv sync + migrate + npm install
-make seed      # демо-данные: агентства, объекты, жильцы, слоты, заявки, чат
-make back      # терминал 1: Django на http://localhost:8080 (HTTP + WebSocket)
-make front     # терминал 2: Angular на http://localhost:4200 (прокси /api и /ws → :8080)
+./dev.sh       # или `make dev`: зависимости, миграции, демо-данные, Django :8080 + Angular :4200
 ```
+
+По отдельности: `make back` (Django :8080) и `make front` (`npm start`, Angular :4200, прокси `/api` и `/ws` → :8080).
 
 Открывать **http://localhost:4200**. На странице входа — демо-кнопки «Студент / Оператор / Агентство / Админ»
 (флаг `demoLogin` во `frontend/src/environments`, бэкенд принимает их только при `DEMO_MODE`).
 
-- `npm start` во `frontend/` — фронт без бэкенда, на in-browser mock API.
+- `npm run start:mock` во `frontend/` — фронт без бэкенда, на in-browser mock API.
 - Swagger: http://localhost:8080/api/v1/docs/ · Django-админка: http://localhost:8080/admin/
   (`uv run manage.py createsuperuser` → роль `admin`)
 - `make test` — тесты бэкенда, `make lint` — ruff, `make reset` — пересоздать демо-данные.

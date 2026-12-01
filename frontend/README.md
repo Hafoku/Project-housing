@@ -6,8 +6,8 @@ Frontend по ТЗ `../Source/student_housing_platform_specification.md`, диз
 
 ```bash
 npm install
-npm start                 # http://localhost:4200 — работает БЕЗ бэкенда (mock API)
-npm run start:backend     # с реальным Django на http://localhost:8000 (proxy.conf.json)
+npm start                 # http://localhost:4200 с реальным Django на :8080 (proxy.conf.json)
+npm run start:mock        # без бэкенда (in-browser mock API)
 npm run build             # production-сборка (useMockApi: false)
 ```
 
@@ -18,8 +18,8 @@ npm run build             # production-сборка (useMockApi: false)
 
 | файл | когда | `useMockApi` |
 |---|---|---|
-| `environment.ts` | `ng serve` | `true` |
-| `environment.backend.ts` | `npm run start:backend` | `false` |
+| `environment.ts` | `npm run start:mock` | `true` |
+| `environment.backend.ts` | `npm start` | `false` |
 | `environment.prod.ts` | `ng build` | `false` |
 
 `googleClientId` — client id Google OAuth. Если он задан, рендерится официальная кнопка Google, и ID-токен отправляется на `POST /api/v1/auth/google/`.
