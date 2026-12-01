@@ -1,0 +1,171 @@
+<div class="container page">
+  <a class="back" routerLink="/agency"><app-icon name="chevron-left" [size]="18" /> Кабинет агентства</a>
+  <div class="page-head">
+    <div>
+      <h1>{{ isEdit() ? 'Редактирование объявления' : 'Новое объявление' }}</h1>
+      <p>Объявление агентства публикуется после проверки модератором</p>
+    </div>
+  </div>
+
+  @if (loaded()) {
+    <form [formGroup]="form" (ngSubmit)="submit()" class="layout">
+      <div class="stack">
+        <!-- BASICS -->
+        <section class="card card-pad">
+          <h3>Основное</h3>
+          <div class="form-grid">
+            <label class="field full">
+              <span>Заголовок *</span>
+              <input class="input" formControlName="title" placeholder="Например: Квартира в центре Мессины" />
+              @if (err('title')) { <span class="field-error">{{ err('title') }}</span> }
+            </label>
+            <div class="field full">
+              <span>Формат аренды *</span>
+              <div class="types">
+                @for (t of types; track t.value) {
+                  <button type="button" class="type" [class.sel]="form.value.propertyType === t.value" (click)="form.controls.propertyType.setValue(t.value)">
+                    <strong>{{ t.label }}</strong><span>{{ t.hint }}</span>
+                  </button>
+                }
+              </div>
+            </div>
+            <label class="field full">
+              <span>Описание *</span>
+              <textarea class="textarea" formControlName="description" rows="5"></textarea>
+              @if (err('description')) { <span class="field-error">{{ err('description') }}</span> }
+            </label>
+          </div>
+        </section>
+
+        <!-- LOCATION -->
+        <section class="card card-pad">
+          <h3>Расположение</h3>
+          <div class="form-grid">
+            <label class="field">
+              <span>Район *</span>
+              <select class="select" formControlName="neighborhood">
+                <option value="" disabled>Выберите район</option>
+                @for (n of neighborhoods(); track n.id) { <option [value]="n.name">{{ n.name }}</option> }
+              </select>
+              @if (err('neighborhood')) { <span class="field-error">{{ err('neighborhood') }}</span> }
+            </label>
+            <label class="field">
+              <span>Адрес *</span>
+              <input class="input" formControlName="address" placeholder="Via Garibaldi, 112" />
+              @if (err('address')) { <span class="field-error">{{ err('address') }}</span> }
+            </label>
+            <div class="field full">
+              <span>Точка на карте * <small class="muted">— кликните по карте</small></span>
+              <app-property-map [pickMode]="true" [picked]="coords()" (pick)="onPick($event)" height="300px" [showLegend]="false" />
+              <span class="field-hint">
+                @if (form.value.latitude) { {{ form.value.latitude }}, {{ form.value.longitude }} } @else { Координаты не выбраны }
+              </span>
+              @if (err('latitude')) { <span class="field-error">Укажите точку на карте. {{ serverErrors()['latitude'] }}</span> }
+            </div>
+          </div>
+        </section>
+
+        <!-- ROOMS -->
+        <section class="card card-pad">
+          <div class="section-title" style="margin-bottom: 12px">
+            <h3 style="margin: 0">Комнаты и спальные места</h3>
+            <button type="button" class="btn btn-soft btn-sm" (click)="addRoom()"><app-icon name="plus" [size]="16" /> Комната</button>
+          </div>
+          <p class="muted small" style="margin-bottom: 14px">Занятость не задаётся вручную — она рассчитывается по бронированиям и заселениям.</p>
+          <div formArrayName="rooms" class="rooms">
+            @for (room of rooms.controls; track room; let i = $index) {
+              <div class="room" [formGroupName]="i">
+                <div class="room-head">
+                  <input class="input name" formControlName="name" aria-label="Название комнаты" />
+                  <input class="input" type="number" formControlName="areaM2" placeholder="м²" aria-label="Площадь" />
+                  @if (form.value.propertyType === 'room') {
+                    <input class="input" type="number" formControlName="price" placeholder="€ / мес" aria-label="Цена комнаты" />
+                  }
+                  <button type="button" class="icon-btn" (click)="removeRoom(i)" [disabled]="rooms.length === 1" aria-label="Удалить комнату"><app-icon name="trash" [size]="18" /></button>
+                </div>
+                <div class="beds">
+                  <span class="small muted">Места:</span>
+                  @for (b of beds(i).controls; track b) { <span class="bed"><app-icon name="bed" [size]="14" /> {{ b.value.name }}</span> }
+                  <button type="button" class="mini" (click)="removeBed(i)" [disabled]="beds(i).length === 1" aria-label="Убрать место"><app-icon name="minus" [size]="14" /></button>
+                  <button type="button" class="mini" (click)="addBed(i)" aria-label="Добавить место"><app-icon name="plus" [size]="14" /></button>
+                </div>
+              </div>
+            }
+          </div>
+        </section>
+
+        <!-- AMENITIES & PHOTOS -->
+        <section class="card card-pad">
+          <h3>Удобства</h3>
+          <div class="row-wrap">
+            @for (a of amenityList; track a.key) {
+              <button type="button" class="chip" [class.active]="hasAmenity(a.key)" (click)="toggleAmenity(a.key)"><app-icon [name]="a.icon" [size]="16" /> {{ a.label }}</button>
+            }
+          </div>
+          <div class="checks">
+            <label class="check"><input type="checkbox" formControlName="furnished" /> С мебелью</label>
+            <label class="check"><input type="checkbox" formControlName="utilitiesIncluded" /> Коммунальные услуги включены</label>
+            <label class="check"><input type="checkbox" formControlName="showAgencyContacts" /> Показывать контакты агентства без авторизации</label>
+          </div>
+        </section>
+
+        <section class="card card-pad">
+          <h3>Фотографии</h3>
+          <div class="photos">
+            @for (img of form.value.images; track $index; let i = $index) {
+              <div class="photo">
+                <img [src]="img" alt="" appImgFallback />
+                @if (i === 0) { <span class="cover">Обложка</span> } @else { <button type="button" class="ph-btn left" (click)="makeCover(i)">Сделать обложкой</button> }
+                <button type="button" class="ph-btn" (click)="removeImage(i)" aria-label="Удалить фото"><app-icon name="x" [size]="14" /></button>
+              </div>
+            }
+          </div>
+          <div class="row" style="margin-top: 12px">
+            <input class="input" [value]="newImage" (input)="newImage = $any($event.target).value" (keydown.enter)="$event.preventDefault(); addImage()" placeholder="https://… URL фотографии" />
+            <button type="button" class="btn btn-outline" (click)="addImage()"><app-icon name="upload" [size]="16" /> Добавить</button>
+          </div>
+        </section>
+      </div>
+
+      <!-- SIDE -->
+      <aside class="side">
+        <section class="card card-pad">
+          <h3>Цена и условия</h3>
+          <div class="stack" style="gap: 12px">
+            <label class="field">
+              <span>Цена, € / мес *</span>
+              <input class="input" type="number" formControlName="price" />
+              @if (err('price')) { <span class="field-error">{{ err('price') }}</span> }
+            </label>
+            <label class="field"><span>Депозит, €</span><input class="input" type="number" formControlName="deposit" /></label>
+            <label class="field">
+              <span>Площадь, м² *</span>
+              <input class="input" type="number" formControlName="areaM2" />
+              @if (err('areaM2')) { <span class="field-error">{{ err('areaM2') }}</span> }
+            </label>
+            <div class="pair">
+              <label class="field"><span>Этаж</span><input class="input" type="number" formControlName="floor" /></label>
+              <label class="field"><span>Этажей</span><input class="input" type="number" formControlName="totalFloors" /></label>
+            </div>
+            @if (form.hasError('floorTooHigh')) { <span class="field-error">Этаж больше этажности дома</span> }
+            <label class="field">
+              <span>Мин. срок, мес *</span>
+              <input class="input" type="number" formControlName="minStayMonths" />
+              @if (err('minStayMonths')) { <span class="field-error">{{ err('minStayMonths') }}</span> }
+            </label>
+            <label class="field"><span>Условия аренды</span><textarea class="textarea" formControlName="rentalTerms" rows="3"></textarea></label>
+          </div>
+        </section>
+        <div class="card card-pad stack" style="gap: 10px">
+          @if (status()) { <span class="small muted">Текущий статус: <b>{{ status() }}</b></span> }
+          <button class="btn btn-primary btn-lg btn-block" type="submit" [disabled]="saving()">
+            {{ saving() ? 'Сохраняем…' : isEdit() ? 'Сохранить изменения' : 'Отправить на модерацию' }}
+          </button>
+          <a class="btn btn-ghost btn-block" routerLink="/agency">Отмена</a>
+        </div>
+      </aside>
+    </form>
+  } @else {
+    <div class="skeleton" style="height: 520px"></div>
+  }
+</div>

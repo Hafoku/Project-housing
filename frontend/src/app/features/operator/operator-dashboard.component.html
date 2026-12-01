@@ -1,0 +1,232 @@
+<div class="container page">
+  <div class="page-head">
+    <div>
+      <h1>Панель оператора</h1>
+      <p>Заявки, просмотры, резервации и заселения</p>
+    </div>
+    <div class="row">
+      <a class="btn btn-outline" routerLink="/chat"><app-icon name="message" [size]="18" /> Чаты</a>
+      <button class="btn btn-ghost" (click)="reload()"><app-icon name="refresh" [size]="18" /> Обновить</button>
+    </div>
+  </div>
+
+  <div class="grid-4" style="margin-bottom: 24px">
+    <button class="card stat stat-tile" (click)="tab.set('rentals')" style="text-align: left; font: inherit">
+      <div class="label">Новые заявки на аренду</div><div class="value accent">{{ stats().rentals }}</div>
+    </button>
+    <button class="card stat stat-tile" (click)="tab.set('viewings')" style="text-align: left; font: inherit">
+      <div class="label">Просмотры ждут подтверждения</div><div class="value accent">{{ stats().viewings }}</div>
+    </button>
+    <button class="card stat stat-tile" (click)="tab.set('reservations')" style="text-align: left; font: inherit">
+      <div class="label">Резервации к заселению</div><div class="value">{{ stats().reservations }}</div>
+    </button>
+    <button class="card stat stat-tile" (click)="tab.set('occupancies')" style="text-align: left; font: inherit">
+      <div class="label">Активные заселения</div><div class="value">{{ stats().occupancies }}</div>
+    </button>
+  </div>
+
+  <div class="toolbar">
+    <div class="tabs" style="margin: 0">
+      <button class="tab" [class.active]="tab() === 'rentals'" (click)="tab.set('rentals')">Аренда <span class="count">{{ stats().rentals }}</span></button>
+      <button class="tab" [class.active]="tab() === 'viewings'" (click)="tab.set('viewings')">Просмотры <span class="count">{{ stats().viewings }}</span></button>
+      <button class="tab" [class.active]="tab() === 'reservations'" (click)="tab.set('reservations')">Резервации</button>
+      <button class="tab" [class.active]="tab() === 'occupancies'" (click)="tab.set('occupancies')">Заселения</button>
+      <button class="tab" [class.active]="tab() === 'slots'" (click)="tab.set('slots')">Слоты просмотров</button>
+    </div>
+    @if (tab() !== 'slots') {
+      <label class="check"><input type="checkbox" [checked]="openOnly()" (change)="openOnly.set($any($event.target).checked)" /> Только открытые</label>
+    }
+  </div>
+
+  @switch (tab()) {
+    @case ('rentals') {
+      <div class="card table-wrap">
+        <table class="table">
+          <thead><tr><th>Студент</th><th>Объект / ресурс</th><th>Период</th><th>Сообщение</th><th>Статус</th><th></th></tr></thead>
+          <tbody>
+            @for (r of shownRentals(); track r.id) {
+              <tr>
+                <td>
+                  <div class="who">
+                    <span class="bold">{{ r.user?.firstName }} {{ r.user?.lastName }}</span>
+                    <span class="muted xs">{{ r.user?.email }} @if (r.user?.nationality) { · {{ countryName[r.user!.nationality!] }} }</span>
+                  </div>
+                </td>
+                <td>
+                  <a class="bold" [routerLink]="['/properties', r.propertyId]">{{ r.property?.title }}</a>
+                  <div class="muted xs">{{ r.resourceLabel }}</div>
+                </td>
+                <td class="small nowrap">{{ r.startDate | humanDate }}<br />— {{ r.endDate | humanDate }}</td>
+                <td><div class="msg" [title]="r.message ?? ''">{{ r.message || '—' }}</div><div class="muted xs">{{ r.createdAt | ago }}</div></td>
+                <td><app-status-badge [status]="r.status" /></td>
+                <td>
+                  <div class="actions">
+                    @if (r.chatId) { <a class="btn btn-ghost btn-sm" [routerLink]="['/chat', r.chatId]" title="Чат"><app-icon name="message" [size]="16" /></a> }
+                    @if (r.status === 'pending') {
+                      <button class="btn btn-soft btn-sm" (click)="setRental(r, 'under_review')" [disabled]="busy() === r.id">В работу</button>
+                    }
+                    @if (r.status === 'pending' || r.status === 'under_review') {
+                      <button class="btn btn-primary btn-sm" (click)="setRental(r, 'approved')" [disabled]="busy() === r.id">Одобрить</button>
+                      <button class="btn btn-danger btn-sm" (click)="setRental(r, 'rejected')" [disabled]="busy() === r.id">Отклонить</button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="6"><app-empty icon="file-text" title="Нет заявок" text="Новые заявки на аренду появятся здесь." /></td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="small muted" style="margin-top: 10px"><app-icon name="shield-check" [size]="14" /> При одобрении сервер повторно проверяет доступность в транзакции. Пересекающиеся заявки на тот же ресурс отклоняются автоматически.</p>
+    }
+
+    @case ('viewings') {
+      <div class="card table-wrap">
+        <table class="table">
+          <thead><tr><th>Дата и время</th><th>Студент</th><th>Объект</th><th>Комментарий</th><th>Статус</th><th></th></tr></thead>
+          <tbody>
+            @for (v of shownViewings(); track v.id) {
+              <tr>
+                <td class="bold">{{ v.preferredDate | humanDate }}<div class="muted xs">{{ v.preferredTime }}</div></td>
+                <td><div class="who"><span class="bold">{{ v.user?.firstName }} {{ v.user?.lastName }}</span><span class="muted xs">{{ v.phone || v.user?.email }}</span></div></td>
+                <td><a [routerLink]="['/properties', v.propertyId]">{{ v.property?.title }}</a></td>
+                <td><div class="msg" [title]="v.comment ?? ''">{{ v.comment || '—' }}</div></td>
+                <td><app-status-badge [status]="v.status" /></td>
+                <td>
+                  <div class="actions">
+                    @if (v.status === 'pending') {
+                      <button class="btn btn-primary btn-sm" (click)="setViewing(v, 'confirmed')" [disabled]="busy() === v.id">Подтвердить</button>
+                      <button class="btn btn-danger btn-sm" (click)="setViewing(v, 'rejected')" [disabled]="busy() === v.id">Отклонить</button>
+                    }
+                    @if (v.status === 'confirmed') {
+                      <button class="btn btn-soft btn-sm" (click)="setViewing(v, 'completed')" [disabled]="busy() === v.id">Состоялся</button>
+                      <button class="btn btn-ghost btn-sm" (click)="setViewing(v, 'cancelled')" [disabled]="busy() === v.id">Отменить</button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="6"><app-empty icon="calendar" title="Нет записей на просмотр" /></td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    @case ('reservations') {
+      <div class="card table-wrap">
+        <table class="table">
+          <thead><tr><th>Студент</th><th>Объект / ресурс</th><th>Период</th><th>Статус</th><th></th></tr></thead>
+          <tbody>
+            @for (r of shownReservations(); track r.id) {
+              <tr>
+                <td class="bold">{{ r.user?.firstName }} {{ r.user?.lastName }}</td>
+                <td><a class="bold" [routerLink]="['/properties', r.propertyId]">{{ r.property?.title }}</a><div class="muted xs">{{ r.resourceLabel }}</div></td>
+                <td class="small nowrap">{{ r.startDate | humanDate }}<br />— {{ r.endDate | humanDate }}</td>
+                <td>
+                  <app-status-badge [status]="r.status" />
+                  @if (occupiedReservationIds().has(r.id)) { <div class="xs muted" style="margin-top: 4px">заселение оформлено</div> }
+                </td>
+                <td>
+                  <div class="actions">
+                    @if (r.status === 'confirmed' && !occupiedReservationIds().has(r.id)) {
+                      <button class="btn btn-primary btn-sm" (click)="checkIn(r)" [disabled]="busy() === r.id"><app-icon name="key" [size]="16" /> Заселить</button>
+                    }
+                    @if (r.status === 'confirmed') {
+                      <button class="btn btn-danger btn-sm" (click)="cancelReservation(r)" [disabled]="busy() === r.id">Отменить</button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="5"><app-empty icon="key" title="Нет резерваций" text="Резервация создаётся при одобрении заявки на аренду." /></td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    @case ('occupancies') {
+      <div class="card table-wrap">
+        <table class="table">
+          <thead><tr><th>Жилец</th><th>Объект / ресурс</th><th>Период</th><th>Статус</th><th></th></tr></thead>
+          <tbody>
+            @for (o of shownOccupancies(); track o.id) {
+              <tr>
+                <td>
+                  <div class="who"><span class="bold">{{ o.user?.firstName }} {{ o.user?.lastName }}</span>
+                    <span class="muted xs">@if (o.user?.nationality) { {{ countryName[o.user!.nationality!] }} }</span></div>
+                </td>
+                <td><a class="bold" [routerLink]="['/properties', o.propertyId]">{{ o.property?.title }}</a><div class="muted xs">{{ o.resourceLabel }}</div></td>
+                <td class="small nowrap">{{ o.startDate | humanDate }}<br />— {{ o.endDate | humanDate }}</td>
+                <td><app-status-badge [status]="o.status" /></td>
+                <td>
+                  <div class="actions">
+                    @if (o.status === 'active' || o.status === 'scheduled') {
+                      <button class="btn btn-soft btn-sm" (click)="setOccupancy(o, 'completed')" [disabled]="busy() === o.id">Выезд</button>
+                      <button class="btn btn-ghost btn-sm" (click)="setOccupancy(o, 'cancelled')" [disabled]="busy() === o.id">Отменить</button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="5"><app-empty icon="home" title="Нет заселений" /></td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    @case ('slots') {
+      <div class="slots-layout">
+        <div class="card card-pad stack" style="gap: 14px">
+          <label class="field">
+            <span>Объект</span>
+            <select class="select" [ngModel]="slotProperty()" (ngModelChange)="setSlotProperty($event)">
+              <option value="" disabled>Выберите объект</option>
+              @for (p of propertyOptions(); track p.id) { <option [value]="p.id">{{ p.title }}</option> }
+            </select>
+          </label>
+          <label class="field">
+            <span>Дата</span>
+            <input class="input" type="date" [min]="minDate" [ngModel]="slotDate()" (ngModelChange)="setSlotDate($event)" />
+          </label>
+          <div class="divider" style="margin: 4px 0"></div>
+          <form [formGroup]="slotForm" (ngSubmit)="addSlot()" class="stack" style="gap: 12px">
+            <h4>Новый интервал</h4>
+            <div class="pair">
+              <label class="field"><span>Начало</span><input class="input" type="time" formControlName="startTime" /></label>
+              <label class="field"><span>Конец</span><input class="input" type="time" formControlName="endTime" /></label>
+            </div>
+            <label class="field"><span>Встреч одновременно</span><input class="input" type="number" min="1" max="10" formControlName="capacity" /></label>
+            @if (slotForm.hasError('order')) { <span class="field-error">Конец должен быть позже начала</span> }
+            <button class="btn btn-primary" type="submit" [disabled]="!slotProperty()"><app-icon name="plus" [size]="16" /> Добавить слот</button>
+          </form>
+        </div>
+
+        <div class="card card-pad">
+          @if (!slotProperty()) {
+            <app-empty icon="clock" title="Выберите объект" text="Слоты определяют, на какое время студенты могут записаться на просмотр." />
+          } @else {
+            <h3 style="margin-bottom: 14px">Интервалы на {{ slotDate() | humanDate }}</h3>
+            <div class="slot-list">
+              @for (s of slots(); track s.id) {
+                <div class="slot" [class.booked]="s.booked > 0">
+                  <strong>{{ s.startTime }}–{{ s.endTime }}</strong>
+                  <span class="xs muted">Записано {{ s.booked }} из {{ s.capacity }}</span>
+                  <div class="slot-actions">
+                    @if (s.booked > 0) { <span class="badge badge-teal">занят</span> } @else { <span class="badge badge-green">свободен</span> }
+                    <button class="icon-btn" style="width: 30px; height: 30px" (click)="deleteSlot(s)" [disabled]="s.booked > 0" aria-label="Удалить слот"><app-icon name="trash" [size]="16" /></button>
+                  </div>
+                </div>
+              } @empty {
+                <p class="muted">На эту дату слотов нет.</p>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    }
+  }
+</div>

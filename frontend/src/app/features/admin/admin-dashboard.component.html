@@ -1,0 +1,222 @@
+<div class="container page">
+  <div class="page-head">
+    <div>
+      <h1>Администрирование</h1>
+      <p>Модерация, пользователи и роли, агентства, интеграции и журнал действий</p>
+    </div>
+    <div class="row">
+      @if (mock) { <button class="btn btn-ghost" (click)="resetDemo()"><app-icon name="refresh" [size]="18" /> Сбросить демо-данные</button> }
+      <a class="btn btn-outline" routerLink="/agency/properties/new"><app-icon name="plus" [size]="18" /> Добавить объект</a>
+    </div>
+  </div>
+
+  @if (stats(); as s) {
+    <div class="grid-4" style="margin-bottom: 24px">
+      <div class="card stat"><div class="label">Пользователи</div><div class="value">{{ s.users }}</div><div class="hint">из них студентов: {{ s.students }}</div></div>
+      <div class="card stat"><div class="label">Активные объекты</div><div class="value">{{ s.activeProperties }}</div><div class="hint">агентств: {{ s.agencies }} · на модерации: {{ s.pendingModeration }}</div></div>
+      <div class="card stat">
+        <div class="label">Заполненность</div><div class="value">{{ occupancyPct() }}%</div>
+        <div class="hint">свободно {{ s.freeBeds }} из {{ s.totalBeds }} мест</div>
+        <div class="bar"><i [style.width.%]="occupancyPct()"></i></div>
+      </div>
+      <div class="card stat"><div class="label">Открытые заявки</div><div class="value">{{ s.pendingRentals + s.pendingViewings }}</div><div class="hint">аренда: {{ s.pendingRentals }} · просмотры: {{ s.pendingViewings }} · заселено: {{ s.activeOccupancies }}</div></div>
+    </div>
+  }
+
+  <div class="tabs" style="margin-bottom: 16px">
+    <button class="tab" [class.active]="tab() === 'moderation'" (click)="tab.set('moderation')">Модерация <span class="count">{{ pending().length }}</span></button>
+    <button class="tab" [class.active]="tab() === 'users'" (click)="tab.set('users')">Пользователи</button>
+    <button class="tab" [class.active]="tab() === 'agencies'" (click)="tab.set('agencies')">Агентства</button>
+    <button class="tab" [class.active]="tab() === 'integrations'" (click)="tab.set('integrations')">Интеграции</button>
+    <button class="tab" [class.active]="tab() === 'audit'" (click)="tab.set('audit')">Audit log</button>
+  </div>
+
+  @switch (tab()) {
+    @case ('moderation') {
+      <div class="stack" style="gap: 12px">
+        @for (p of pending(); track p.id) {
+          <article class="card mod-card">
+            <img [src]="p.images[0]" alt="" appImgFallback />
+            <div class="info">
+              <a class="bold" style="font-size: 17px" [routerLink]="['/properties', p.id]">{{ p.title }}</a>
+              <span class="small text-2">{{ p.address }} · {{ typeLabel[p.propertyType] }} · {{ p.totalRooms }} комн. / {{ p.totalBeds }} мест</span>
+              <span class="small text-2">{{ p.price | eur }} / мес · {{ p.agency.name }}</span>
+              <span class="xs muted">Отправлено {{ p.updatedAt | ago }} · фото: {{ p.images.length }}</span>
+              <p class="small muted" style="margin-top: 4px">{{ p.description }}</p>
+            </div>
+            <div class="acts">
+              <button class="btn btn-primary btn-sm" (click)="moderate(p, 'approve')"><app-icon name="check" [size]="16" /> Опубликовать</button>
+              <button class="btn btn-danger btn-sm" (click)="moderate(p, 'reject')"><app-icon name="x" [size]="16" /> Отклонить</button>
+            </div>
+          </article>
+        } @empty {
+          <div class="card"><app-empty icon="check-check" title="Очередь модерации пуста" text="Новые объявления агентств появятся здесь." /></div>
+        }
+      </div>
+    }
+
+    @case ('users') {
+      <form class="card create" [formGroup]="userForm" (ngSubmit)="createUser()">
+        <label class="field"><span>Имя</span><input class="input" formControlName="firstName" /></label>
+        <label class="field"><span>Фамилия</span><input class="input" formControlName="lastName" /></label>
+        <label class="field"><span>Email</span><input class="input" formControlName="email" type="email" /></label>
+        <label class="field"><span>Роль</span>
+          <select class="select" formControlName="role">
+            <option value="operator">Оператор</option><option value="admin">Администратор</option><option value="agency">Агентство</option>
+          </select>
+        </label>
+        <button class="btn btn-primary" type="submit"><app-icon name="plus" [size]="16" /> Создать</button>
+      </form>
+
+      <div class="toolbar">
+        <input class="input" placeholder="Поиск по имени или email" [(ngModel)]="userSearch" (ngModelChange)="loadUsers()" />
+        <select class="select" [(ngModel)]="userRole" (ngModelChange)="loadUsers()">
+          <option value="">Все роли</option>
+          @for (r of roles; track r) { <option [value]="r">{{ roleLabel[r] }}</option> }
+        </select>
+        <span class="muted small">Google-вход всегда создаёт роль «Студент» — остальные роли назначаются здесь.</span>
+      </div>
+      <div class="card table-wrap">
+        <table class="table">
+          <thead><tr><th>Пользователь</th><th>Роль</th><th>Регистрация</th><th>Статус</th><th></th></tr></thead>
+          <tbody>
+            @for (u of users(); track u.id) {
+              <tr>
+                <td><div class="bold">{{ u.firstName }} {{ u.lastName }}</div><div class="muted xs">{{ u.email }}</div></td>
+                <td>
+                  <select class="select inline-select" [ngModel]="u.role" (ngModelChange)="changeRole(u, $event)">
+                    @for (r of roles; track r) { <option [value]="r">{{ roleLabel[r] }}</option> }
+                  </select>
+                </td>
+                <td class="small muted">{{ u.dateJoined | ago }}</td>
+                <td>@if (u.isActive) { <span class="badge badge-green">Активен</span> } @else { <span class="badge badge-red">Заблокирован</span> }</td>
+                <td><div class="actions"><button class="btn btn-sm" [class]="u.isActive ? 'btn btn-sm btn-danger' : 'btn btn-sm btn-soft'" (click)="toggleActive(u)">{{ u.isActive ? 'Заблокировать' : 'Разблокировать' }}</button></div></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    @case ('agencies') {
+      <div class="card table-wrap">
+        <table class="table">
+          <thead><tr><th>Агентство</th><th>Контакты</th><th>Режим</th><th>Объектов</th><th>Статус</th><th></th></tr></thead>
+          <tbody>
+            @for (a of agencies(); track a.id) {
+              <tr>
+                <td><div class="bold">{{ a.name }}</div><div class="muted xs">{{ a.officeAddress }}</div></td>
+                <td class="small">{{ a.email }}<br />{{ a.phone }}</td>
+                <td>
+                  <select class="select inline-select" [ngModel]="a.mode" (ngModelChange)="setAgencyMode(a, $event)">
+                    <option value="managed">Управление (A)</option>
+                    <option value="contact_only">Только контакты (B)</option>
+                  </select>
+                </td>
+                <td class="bold">{{ a.propertiesCount }}</td>
+                <td>
+                  @switch (a.status) {
+                    @case ('approved') { <span class="badge badge-green">Проверено</span> }
+                    @case ('pending') { <span class="badge badge-orange">Ждёт проверки</span> }
+                    @default { <span class="badge badge-red">Отклонено</span> }
+                  }
+                </td>
+                <td>
+                  <div class="actions">
+                    @if (a.status !== 'approved') { <button class="btn btn-primary btn-sm" (click)="setAgencyStatus(a, 'approved')">Одобрить</button> }
+                    @if (a.status === 'pending') { <button class="btn btn-danger btn-sm" (click)="setAgencyStatus(a, 'rejected')">Отклонить</button> }
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    @case ('integrations') {
+      <div class="int-grid">
+        <div class="stack" style="gap: 14px">
+          <div class="card table-wrap">
+            <table class="table">
+              <thead><tr><th>Агентство</th><th>Тип</th><th>Последняя синхронизация</th><th>Статус</th><th></th></tr></thead>
+              <tbody>
+                @for (it of integrations(); track it.id) {
+                  <tr [style.background]="selectedIntegration() === it.id ? 'var(--teal-50)' : null">
+                    <td><div class="bold">{{ it.agencyName }}</div><code>{{ it.endpoint }}</code></td>
+                    <td class="small">{{ it.kind }}</td>
+                    <td class="small muted">{{ it.lastSyncAt ? (it.lastSyncAt | ago) : '—' }}</td>
+                    <td>
+                      @switch (it.status) {
+                        @case ('active') { <span class="badge badge-green">active</span> }
+                        @case ('error') { <span class="badge badge-red">error</span> }
+                        @default { <span class="badge badge-grey">paused</span> }
+                      }
+                    </td>
+                    <td>
+                      <div class="actions">
+                        <button class="btn btn-ghost btn-sm" (click)="selectIntegration(it.id)">Логи</button>
+                        <button class="btn btn-soft btn-sm" (click)="sync(it)"><app-icon name="refresh" [size]="14" /> Sync</button>
+                      </div>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="5"><app-empty icon="database" title="Нет интеграций" /></td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <form class="card card-pad stack" style="gap: 12px" [formGroup]="integrationForm" (ngSubmit)="createIntegration()">
+            <h3>Новая интеграция</h3>
+            <div class="form-grid">
+              <label class="field"><span class="label">Агентство</span>
+                <select class="select" formControlName="agencyId">
+                  <option value="" disabled>Выберите</option>
+                  @for (a of approvedAgencies(); track a.id) { <option [value]="a.id">{{ a.name }}</option> }
+                </select>
+              </label>
+              <label class="field"><span class="label">Тип</span>
+                <select class="select" formControlName="kind">
+                  <option value="rest_api">REST API</option><option value="webhook">Webhook</option><option value="csv">CSV Import</option><option value="json">JSON Import</option>
+                </select>
+              </label>
+              <label class="field full"><span class="label">Endpoint / источник</span><input class="input" formControlName="endpoint" placeholder="https://… или sftp://…" /></label>
+            </div>
+            <button class="btn btn-primary" type="submit" style="align-self: flex-start">Добавить</button>
+          </form>
+        </div>
+        <div class="card card-pad">
+          <h3 style="margin-bottom: 8px">История синхронизации</h3>
+          <p class="xs muted" style="margin-bottom: 8px">Объекты сопоставляются по External ID. При ошибке источника существующие данные не удаляются.</p>
+          @for (l of syncLogs(); track l.id) {
+            <div class="log">
+              <span><span class="badge" [class]="l.status === 'success' ? 'badge badge-green' : l.status === 'partial' ? 'badge badge-orange' : 'badge badge-red'">{{ l.status }}</span> <span class="muted xs">{{ l.finishedAt | ago }}</span></span>
+              <span>{{ l.message }}</span>
+              <span class="xs muted">создано {{ l.created }} · обновлено {{ l.updated }} · в архив {{ l.archived }}</span>
+            </div>
+          } @empty {
+            <p class="muted small">Выберите интеграцию, чтобы увидеть логи.</p>
+          }
+        </div>
+      </div>
+    }
+
+    @case ('audit') {
+      <div class="card table-wrap">
+        <table class="table">
+          <thead><tr><th>Когда</th><th>Кто</th><th>Действие</th><th>Объект</th></tr></thead>
+          <tbody>
+            @for (l of logs(); track l.id) {
+              <tr>
+                <td class="small muted">{{ l.createdAt | ago }}</td>
+                <td class="small">{{ l.actor }}</td>
+                <td><code>{{ l.action }}</code></td>
+                <td class="small">{{ l.target }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</div>
