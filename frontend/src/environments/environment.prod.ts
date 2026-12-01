@@ -8,5 +8,7 @@ export const environment = {
   useMockApi: false,
   /** Google OAuth 2.0 client id. Empty = demo login in mock mode. */
   googleClientId: '',
+  /** Demo login buttons (`demo:<role>`). Backend accepts them only with DEMO_MODE=true. */
+  demoLogin: false,
   map: { center: [38.1938, 15.554] as [number, number], zoom: 13 },
 };

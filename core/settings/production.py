@@ -1,16 +1,19 @@
+from .base import *  # noqa: F403
+from .base import env
 
-from pathlib import Path
+DEBUG = False
+SECRET_KEY = env("SECRET_KEY")  # required in production
+DEMO_MODE = False
 
-# Build paths inside the project like this: BASE_DIR / 'subdir'.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+SECURE_SSL_REDIRECT = env.bool("SECURE_SSL_REDIRECT", default=True)
+SESSION_COOKIE_SECURE = True
+CSRF_COOKIE_SECURE = True
+CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
+SECURE_HSTS_SECONDS = env.int("SECURE_HSTS_SECONDS", default=0)
 
-BASE_DIR = Path(__file__).resolve().parent.parent.parent
+SENTRY_DSN = env("SENTRY_DSN", default="")
+if SENTRY_DSN:
+    import sentry_sdk
 
-# Database
-# https://docs.djangoproject.com/en/5.2/ref/settings/#databases
-
-DATABASES = {
-    'default': {
-        'ENGINE': None,
-        'NAME': None,
-    }
-}
+    sentry_sdk.init(dsn=SENTRY_DSN, send_default_pii=False)

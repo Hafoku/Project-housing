@@ -1,16 +1,17 @@
+from .base import *  # noqa: F403
+from .base import env
 
-from pathlib import Path
+SECRET_KEY = env("SECRET_KEY", default="django-insecure-dev-only-key-change-me-in-env")
+DEBUG = env.bool("DJANGO_DEBUG", default=True)
+ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1", "0.0.0.0"])
 
-# Build paths inside the project like this: BASE_DIR / 'subdir'.
+CORS_ALLOW_ALL_ORIGINS = True
+DEMO_MODE = env.bool("DEMO_MODE", default=True)
 
-BASE_DIR = Path(__file__).resolve().parent.parent.parent
-
-# Database
-# https://docs.djangoproject.com/en/5.2/ref/settings/#databases
-
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
-    }
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
 }
+
+# В dev статику раздаёт runserver, whitenoise не нужен.
+MIDDLEWARE = [m for m in MIDDLEWARE if m != "whitenoise.middleware.WhiteNoiseMiddleware"]  # noqa: F405

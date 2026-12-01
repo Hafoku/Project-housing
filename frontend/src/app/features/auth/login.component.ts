@@ -44,9 +44,9 @@ import { LogoComponent } from '../../shared/components/ui.components';
             </button>
           }
 
-          @if (mock) {
+          @if (demoEnabled) {
             <div class="demo">
-              <div class="demo-head"><app-icon name="sparkles" [size]="16" /> Демо-режим (mock API) — войти как:</div>
+              <div class="demo-head"><app-icon name="sparkles" [size]="16" /> Демо-режим{{ mock ? ' (mock API)' : '' }} — войти как:</div>
               <div class="demo-grid">
                 @for (r of roles; track r.role) {
                   <button class="demo-btn" (click)="demo(r.role)" [disabled]="busy()">
@@ -96,6 +96,7 @@ export class LoginComponent {
   readonly returnUrl = input<string | undefined>(undefined);
 
   protected readonly mock = environment.useMockApi;
+  protected readonly demoEnabled = environment.useMockApi || environment.demoLogin;
   protected readonly busy = signal(false);
   protected readonly roles: { role: Role; label: string; who: string; icon: string }[] = [
     { role: 'student', label: 'Студент', who: 'Алина Сейтова', icon: 'user' },
@@ -112,7 +113,7 @@ export class LoginComponent {
   }
 
   demo(role: Role): void {
-    if (!this.mock) return;
+    if (!this.demoEnabled) return;
     this.login(`demo:${role}`);
   }
 
